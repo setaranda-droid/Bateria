@@ -306,4 +306,138 @@ renderGrid();renderStaff();renderSong();showRep();
 })();
 </script>
 </body>
-</html>
+</html><script>
+(function(){
+var KEY='mi-bateria-v1',TKEY='mi-bateria-titulo';
+var RK=['cr','rd','hh','t1','t2','sn','bd'],RY={cr:20,rd:30,hh:25,t1:35,t2:40,sn:45,bd:65},RX={cr:1,rd:1,hh:1};
+var BASE=56,BW=74,PAD=14,BY=-2;
+function f(n){return String(Math.round(n*100)/100)}
+function esc(s){var o='';for(var i=0;i<s.length;i++){var ch=s.charCodeAt(i)>255?'?':s.charAt(i);if(ch==='('||ch===')'||ch==='\\')o+='\\';o+=ch}return o}
+function P(){this.s=''}
+P.prototype.line=function(x1,y1,x2,y2,w){this.s+='0 J '+f(w)+' w '+f(x1)+' '+f(y1)+' m '+f(x2)+' '+f(y2)+' l S\n'};
+P.prototype.ell=function(cx,cy,rx,ry){var a=rx*0.5523,b=ry*0.5523;
+this.s+=f(cx+rx)+' '+f(cy)+' m '+[cx+rx,cy+b,cx+a,cy+ry,cx,cy+ry].map(f).join(' ')+' c '+[cx-a,cy+ry,cx-rx,cy+b,cx-rx,cy].map(f).join(' ')+' c '+[cx-rx,cy-b,cx-a,cy-ry,cx,cy-ry].map(f).join(' ')+' c '+[cx+a,cy-ry,cx+rx,cy-b,cx+rx,cy].map(f).join(' ')+' c f\n'};
+P.prototype.circ=function(cx,cy,r){this.ell(cx,cy,r,r)};
+P.prototype.head=function(cx,cy){this.s+='q 0.9397 -0.342 0.342 0.9397 '+f(cx)+' '+f(cy)+' cm\n';this.ell(0,0,5,3.6);this.s+='Q\n'};
+P.prototype.path=function(pts,w){var px=0,py=0,s='q 1 J 1 j '+f(w)+' w ';
+pts.forEach(function(p){
+if(p[0]==='M'){s+=f(p[1])+' '+f(p[2])+' m ';px=p[1];py=p[2]}
+else if(p[0]==='L'){s+=f(p[1])+' '+f(p[2])+' l ';px=p[1];py=p[2]}
+else{s+=[px+2/3*(p[1]-px),py+2/3*(p[2]-py),p[3]+2/3*(p[1]-p[3]),p[4]+2/3*(p[2]-p[4]),p[3],p[4]].map(f).join(' ')+' c ';px=p[3];py=p[4]}
+});
+this.s+=s+'S Q\n'};
+P.prototype.text=function(x,y,size,str,bold,anchor){var w=0;
+for(var i=0;i<str.length;i++){var c=str.charAt(i);w+=(c>='0'&&c<='9')?0.556:(c==='\u00d7'?0.584:0.5)}
+w*=size;var ox=anchor==='m'?x-w/2:(anchor==='e'?x-w:x);
+this.s+='BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 -1 '+f(ox)+' '+f(y)+' Tm ('+esc(str)+') Tj ET\n'};
+function lvl(d,n){if(n===3)return d===1?1:0;var q=d/n;return q>=1?0:(q>=0.5?1:2)}
+function dotted(d,n){return n===4&&d===3}
+function rest(p,x,l,dot){
+if(l===0)p.path([['M',x-3,34],['L',x+3,42],['L',x-2,48],['L',x+4,56],['Q',x-3,54,x-1,62]],2);
+else{p.circ(x-3,42,2.3);
+if(l===1)p.path([['M',x-3,43.5],['Q',x+1,45.5,x+4,41.5],['L',x,57.5]],1.6);
+else{p.path([['M',x-3,43.5],['Q',x+1,45.5,x+4,41.5],['L',x-1,65.5]],1.6);p.circ(x-5,51,2.3);p.path([['M',x-5,52.5],['Q',x-1,54.5,x+1.5,50.5]],1.6)}}
+if(dot)p.circ(x+8,45,1.6);
+}
+function drawBlock(p,beats,rep,ts){
+p.s+='0.5 G\n';
+for(var k=0;k<5;k++)p.line(2,30+k*10,358,30+k*10,0.8);
+p.s+='0 G\n';
+p.line(2,30,2,70,1.2);p.line(10,40,10,60,3);p.line(16,40,16,60,3);
+if(ts){p.text(29,49,22,'4',true,'m');p.text(29,69,22,'4',true,'m')}
+if(rep>1){
+p.line(41,30,41,70,3);p.line(45.5,30,45.5,70,1.2);p.circ(50,45,1.8);p.circ(50,55,1.8);
+p.circ(346,45,1.8);p.circ(346,55,1.8);p.line(350.5,30,350.5,70,1.2);p.line(355.5,30,355.5,70,3);
+p.text(357,-10,14,'\u00d7'+rep,true,'e');
+}else p.line(358,30,358,70,1.2);
+beats.forEach(function(bt,b){
+var n=bt.n,sp=(BW-PAD)/n,X=function(i){return BASE+b*BW+8+i*sp};
+var on=[];for(var i=0;i<n;i++){if(RK.some(function(r){return bt[r][i]}))on.push(i)}
+if(n===3)p.text(X(1)+4,BY-8,12,'3',false,'m');
+if(!on.length){rest(p,X(0)+4,0,false);return}
+if(on[0]>0)rest(p,X(0)+2,lvl(on[0],n),dotted(on[0],n));
+var notes=on.map(function(i,k){var d=(k+1<on.length?on[k+1]:n)-i;return{i:i,x:X(i),sx:X(i)+4.6,l:lvl(d,n),dot:dotted(d,n)}});
+notes.forEach(function(nt){
+var low=0;
+RK.forEach(function(r){if(!bt[r][nt.i])return;var y=RY[r];if(y>low)low=y;
+if(r==='cr'){p.s+='0.4 G\n';p.line(nt.x-8,20,nt.x+8,20,0.8);p.s+='0 G\n'}
+if(RX[r]){p.line(nt.x-4,y-4,nt.x+4,y+4,1.6);p.line(nt.x-4,y+4,nt.x+4,y-4,1.6)}
+else p.head(nt.x,y);
+if(nt.dot)p.circ(nt.x+10,(y%10===0?y-5:y),1.6);
+});
+p.line(nt.sx,low-2,nt.sx,BY-2,1.3);
+});
+var g=[];
+var flush=function(){
+if(g.length===1){for(var k=0;k<g[0].l;k++){var y0=BY-2+k*7,sx=g[0].sx;p.path([['M',sx,y0],['Q',sx+8,y0+4,sx+6,y0+14]],1.8)}}
+else if(g.length>1){
+p.line(g[0].sx-0.65,BY,g[g.length-1].sx+0.65,BY,4);
+g.forEach(function(nt,k){if(nt.l<2)return;var nx=g[k+1],pv=g[k-1],y2=BY+7;
+if(nx&&nx.l>=2)p.line(nt.sx-0.65,y2,nx.sx+0.65,y2,4);
+else if(!(pv&&pv.l>=2)){var dir=k===0?1:-1;p.line(nt.sx,y2,nt.sx+dir*7,y2,4)}
+});}
+g=[];};
+notes.forEach(function(nt){if(nt.l>=1)g.push(nt);else flush()});flush();
+});
+}
+function buildPdf(S,bpm,title){
+var pages=[],p=null,slot=0,cap=0,y0=0,tot=0;
+S.forEach(function(x){tot+=x.rep});
+S.forEach(function(blk,idx){
+if(!p||slot>=cap){
+p=new P();pages.push(p);slot=0;
+if(pages.length===1){p.text(40,60,20,title,true);p.text(40,82,11,'Tempo: '+bpm+' bpm  \u00b7  '+tot+(tot===1?' comp\u00e1s':' compases'),false);y0=110;cap=12}
+else{y0=50;cap=14}
+}
+var x=40+(slot%2)*262,y=y0+Math.floor(slot/2)*100;
+p.s+='q 0.7 0 0 0.7 '+f(x)+' '+f(y+16.8)+' cm\n';
+drawBlock(p,blk.beats,blk.rep,idx===0);
+p.s+='Q\n';slot++;
+});
+var objs=[];
+objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+objs[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+var kids=[];
+pages.forEach(function(pg,i){
+var c='q 1 0 0 -1 0 842 cm\n'+pg.s+'Q\n';
+objs[5+2*i]='<< /Length '+c.length+' >>\nstream\n'+c+'endstream';
+objs[6+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(5+2*i)+' 0 R >>';
+kids.push((6+2*i)+' 0 R');
+});
+objs[2]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+pages.length+' >>';
+var out='%PDF-1.4\n',offs=[];
+for(var n=1;n<objs.length;n++){offs[n]=out.length;out+=n+' 0 obj\n'+objs[n]+'\nendobj\n'}
+var xr=out.length;
+out+='xref\n0 '+objs.length+'\n0000000000 65535 f \n';
+for(var m=1;m<objs.length;m++)out+=('0000000000'+offs[m]).slice(-10)+' 00000 n \n';
+out+='trailer\n<< /Size '+objs.length+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF';
+var bytes=new Uint8Array(out.length);
+for(var j=0;j<out.length;j++)bytes[j]=out.charCodeAt(j)&255;
+return bytes;
+}
+function okBlk(x){return x&&x.rep>=1&&Array.isArray(x.beats)&&x.beats.length===4&&x.beats.every(function(b){return b&&b.n>=1&&b.n<=4&&RK.every(function(r){return Array.isArray(b[r])})})}
+var stat=document.getElementById('stat');if(!stat)return;
+var box=document.createElement('div');box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px';
+var inp=document.createElement('input');inp.type='text';inp.placeholder='T\u00edtulo de la canci\u00f3n';inp.maxLength=60;inp.setAttribute('aria-label','T\u00edtulo de la canci\u00f3n');
+inp.style.cssText='flex:1;min-width:150px;height:46px;padding:0 12px;font:inherit;color:#ececec;background:#1b1c20;border:1px solid #34363d;border-radius:8px';
+try{inp.value=localStorage.getItem(TKEY)||''}catch(e){}
+inp.addEventListener('input',function(){try{localStorage.setItem(TKEY,inp.value)}catch(e){}});
+var btn=document.createElement('button');btn.className='big';btn.textContent='Descargar partitura en PDF';btn.style.cssText='flex:1;min-width:210px';
+box.appendChild(inp);box.appendChild(btn);stat.parentNode.insertBefore(box,stat);
+btn.addEventListener('click',function(){
+var d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+var S=d&&Array.isArray(d.S)?d.S.filter(okBlk):[];
+if(!S.length){alert('A\u00f1ade primero alg\u00fan comp\u00e1s a la canci\u00f3n.');return}
+var title=inp.value.trim()||'Mi canci\u00f3n',bytes;
+try{bytes=buildPdf(S,(d.bpm>=40&&d.bpm<=200)?Math.round(d.bpm):90,title)}catch(e){alert('No se ha podido crear el PDF.');return}
+var name=(title.replace(/[^A-Za-z0-9\u00c0-\u00ff _-]/g,'').trim()||'partitura')+'.pdf';
+var blob=new Blob([bytes],{type:'application/pdf'});
+var fallback=function(){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},1000)};
+var file=null;try{file=new File([blob],name,{type:'application/pdf'})}catch(e){}
+if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+navigator.share({files:[file]}).catch(function(err){if(!err||err.name!=='AbortError')fallback()});
+}else fallback();
+});
+})();
+</script>
